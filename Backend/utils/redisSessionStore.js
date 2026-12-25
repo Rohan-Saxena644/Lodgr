@@ -9,7 +9,6 @@ class RedisSessionStore extends session.Store {
       ? new Redis(redisUrl, {
           maxRetriesPerRequest: 2,
           connectTimeout: 5000,
-          enableOfflineQueue: false,
           lazyConnect: true,
         })
       : null;

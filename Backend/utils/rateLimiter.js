@@ -39,17 +39,30 @@ function makeStore(prefix) {
   if (!client) return undefined;
 
   try {
-    return new RedisStore({
-      sendCommand: (...args) => client.call(...args),
+    const store = new RedisStore({
+      sendCommand: async (...args) => {
+        try {
+          return await client.call(...args);
+        } catch (err) {
+          if (args[0] !== "DECR") throw err;
+          console.warn("Rate limit decrement failed:", err.message);
+        }
+      },
       prefix,
     });
+
+    // Observe both startup failures without replacing the promises RedisStore retries.
+    for (const script of [store.incrementScriptSha, store.getScriptSha]) {
+      script.catch((err) => console.warn("Rate limit script load failed:", prefix, err.message));
+    }
+    return store;
   } catch (err) {
     console.warn("Rate limit store init failed, using memory store:", err.message);
     return undefined;
   }
 }
 
-function onLimitReached(req, res, options) {
+function onLimitReached(req, res, next, options) {
   res.status(options.statusCode).json({
     error: options.message,
     retryAfter: Math.ceil(options.windowMs / 1000 / 60),

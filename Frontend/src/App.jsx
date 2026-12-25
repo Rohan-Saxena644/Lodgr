@@ -24,33 +24,39 @@ export default function App() {
   const [wakingTime, setWakingTime] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
+    let pingTimer;
+
     const pingServer = async () => {
       try {
-        await fetch(`${SERVER_URL}/health`, {
+        const response = await fetch(`${SERVER_URL}/health`, {
           method: 'GET',
-          credentials: 'include'
+          credentials: 'include',
+          signal: controller.signal
         });
-        setIsServerAwake(true);
+        if (!response.ok) throw new Error(`Server returned ${response.status}`);
+        if (wakeTimer) {
+          clearInterval(wakeTimer);
+          wakeTimer = null;
+          setIsServerAwake(true);
+        }
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.log('Server ping failed:', error);
       }
+      pingTimer = setTimeout(pingServer, wakeTimer ? 5000 : 10 * 60 * 1000);
     };
 
     const startTime = Date.now();
-    const wakeTimer = setInterval(() => {
+    let wakeTimer = setInterval(() => {
       setWakingTime(Math.floor((Date.now() - startTime) / 1000));
     }, 1000);
 
-    pingServer().then(() => {
-      clearInterval(wakeTimer);
-    });
-
-    const keepAliveInterval = setInterval(() => {
-      pingServer();
-    }, 10 * 60 * 1000);
+    pingServer();
 
     return () => {
-      clearInterval(keepAliveInterval);
+      controller.abort();
+      clearTimeout(pingTimer);
       clearInterval(wakeTimer);
     };
   }, []);

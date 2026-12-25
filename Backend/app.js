@@ -103,6 +103,10 @@ const store = redisUrl
   ? new RedisSessionStore({ redisUrl })
   : MongoStore.create({ mongoUrl: dburl });
 
+if (!redisUrl) {
+  store.collectionP.catch((err) => store.emit("error", err));
+}
+
 if (typeof store.on === "function") {
   store.on("error", (err) => {
     console.log("Session store error", err);

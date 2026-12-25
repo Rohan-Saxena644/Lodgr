@@ -30,10 +30,9 @@ function getClient() {
 
     client.on("error", (err) => {
       console.warn("Redis error (cache disabled):", err.message);
-      client = null; 
     });
 
-    console.log("Redis cache connected.");
+    client.on("ready", () => console.log("Redis cache connected."));
     return client;
   } catch (err) {
     console.warn("Redis init failed:", err.message);
@@ -76,7 +75,7 @@ async function listKey(filterObj) {
       const raw = await redis.get(listVersionKey());
       version = raw ? parseInt(raw, 10) : 0;
     } catch {
-      version = 0;
+      return null;
     }
   }
 
@@ -97,6 +96,7 @@ function featuredKey() {
 
 
 async function cacheGet(key) {
+  if (!key) return null;
   const redis = getClient();
   if (!redis) return null;
   try {
@@ -108,6 +108,7 @@ async function cacheGet(key) {
 }
 
 async function cacheSet(key, value, ttl = TTL.detail) {
+  if (!key) return;
   const redis = getClient();
   if (!redis) return;
   try {
